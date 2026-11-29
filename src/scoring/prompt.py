@@ -23,6 +23,12 @@ Rules:
    one-sentence trace that is not developed, score it Level 1 — not Level 2 or 3.
 6. When in doubt between two adjacent levels, choose the LOWER level. The rubric requires \
    the essay to clearly meet a descriptor before awarding that level.
+7. MISSING STRUCTURAL ELEMENTS: If the essay completely lacks a structural element \
+   (e.g. conclusion, introduction) and the Level 1 descriptor for that criterion uses \
+   the word "missing" or "absent", you MUST score it Level 1. Do NOT infer or assume \
+   a missing section exists. If you cannot find the element anywhere in the essay text, \
+   it is missing — score Level 1 and state clearly in the rationale that the element \
+   is absent from the essay.
 
 Output format (array of objects, one per criterion):
 [
@@ -54,7 +60,16 @@ Grade {grade} {genre_title} Writing Assessment — Standard {standard}
 {essay_text}
 
 Score each criterion above. Return ONLY the JSON array.
-"""
+{narrative_note}"""
+
+_NARRATIVE_NOTE = """\
+
+NARRATIVE ASSESSOR NOTE: This is a narrative essay. When writing the rationale for
+"Descriptive Language" and "Characters", explicitly comment on whether the writer uses
+sensory details, vivid word choices, and emotional depth to make the narrative engaging
+and memorable. If these elements are present, acknowledge them. If they are limited or
+absent, state: "Adding more descriptive details and emotions would make it even more
+engaging and memorable." Include this feedback directly in the rationale sentence."""
 
 
 def _doc_to_rubric_section(doc: Document) -> str:
@@ -110,6 +125,7 @@ def build_scoring_prompt(
         standard=standard,
         rubric_text=rubric_text,
         essay_text=essay_text.strip(),
+        narrative_note=_NARRATIVE_NOTE if genre == "narrative" else "",
     )
 
     return [

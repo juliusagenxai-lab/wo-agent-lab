@@ -9,6 +9,10 @@ langchain>=0.2.0
 langchain-community>=0.2.0
 langchain-openai>=0.1.0
 langchain-google-genai>=2.0.0
+langchain-ibm>=0.3.0
+
+# IBM watsonx.ai SDK (direct Granite connection)
+ibm-watsonx-ai>=1.1.2
 
 # Vector store
 chromadb>=0.5.0
@@ -18,6 +22,9 @@ sentence-transformers>=3.0.0
 
 # LLM client (OpenAI-compatible — works with Ollama and remote OSS endpoints)
 openai>=1.30.0
+
+# HTTP client used by the watsonx Orchestrate runtime caller (wxo_scorer.py)
+httpx>=0.27.0
 
 # Data models & validation
 pydantic>=2.7.0

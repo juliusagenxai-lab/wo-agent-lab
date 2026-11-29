@@ -163,7 +163,7 @@ _HTML = r"""<!DOCTYPE html>
           <button id="nav-dashboard" onclick="switchTab('dashboard')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium sidebar-active transition-colors">
             <i data-lucide="gauge" class="w-5 h-5"></i><span>Dashboard</span>
           </button>
-          <button id="nav-grade-level" onclick="switchTab('grade-level')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800/60 hover:text-white transition-colors">
+          <button id="nav-grade-level" disabled class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 opacity-50 cursor-not-allowed">
             <i data-lucide="bookmark" class="w-5 h-5"></i><span>Grade Level</span>
           </button>
         </div>
@@ -171,7 +171,7 @@ _HTML = r"""<!DOCTYPE html>
       <div>
         <p class="px-3 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Insights & System</p>
         <div class="space-y-1">
-          <button id="nav-analytics" onclick="switchTab('analytics')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium hover:bg-slate-800/60 hover:text-white transition-colors">
+          <button id="nav-analytics" disabled class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-slate-600 opacity-50 cursor-not-allowed">
             <i data-lucide="bar-chart-3" class="w-5 h-5"></i><span>Analytics</span>
           </button>
         </div>
@@ -384,6 +384,15 @@ _HTML = r"""<!DOCTYPE html>
                   <i data-lucide="help-circle" class="w-4 h-4"></i> Questions to Guide Your Revision
                 </h4>
                 <ul id="fb-questions" class="list-disc list-inside text-sm text-slate-700 italic space-y-1"></ul>
+              </div>
+
+              <!-- Strengths & Areas for Growth -->
+              <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-3 bg-slate-50 border-b border-slate-200 flex items-center gap-2">
+                  <i data-lucide="sprout" class="w-4 h-4 text-teal-600"></i>
+                  <h4 class="text-sm font-bold text-slate-800">Strengths &amp; Areas for Growth</h4>
+                </div>
+                <div id="fb-growth-cards" class="divide-y divide-slate-100"></div>
               </div>
             </div>
 
@@ -643,9 +652,116 @@ function renderResults(data) {
     `How could you strengthen the weakest part of your essay using the rubric descriptor as a guide?`
   ];
 
+  // Narrative-specific tip appended to Next Steps
+  if (data.genre === 'narrative') {
+    steps.push(`<li class="flex items-start gap-2">
+      <span class="flex-shrink-0 w-5 h-5 rounded-full bg-teal-100 text-teal-800 font-bold text-xs flex items-center justify-center mt-0.5">✦</span>
+      <span><strong>Narrative tip:</strong> Adding more descriptive details and emotions would make your story even more engaging and memorable. Try sensory details (what you saw, heard, felt) and show how characters feel through their actions.</span>
+    </li>`);
+  }
+
   document.getElementById('fb-strengths').innerHTML = strengths.map(s => `<li>${s}</li>`).join('');
   document.getElementById('fb-steps').innerHTML = steps.join('');
   document.getElementById('fb-questions').innerHTML = questions.map(q => `<li>${q}</li>`).join('');
+
+  // ── Strengths & Areas for Growth (per-criterion two-column cards)
+  const GROWTH_HINTS = {
+    // criterion name fragment → { strengths hints by level, suggestions by level }
+    'claim':              {
+      what:  ['Your position is clear and well-defined', 'Your claim is identifiable', 'A claim is present', 'No claim was identified'],
+      how:   ['Try adding a "so what?" sentence to make your claim even more compelling', 'Sharpen your claim — state your exact position in one strong sentence', 'Rewrite your opening sentence as a clear, direct claim', 'Add a thesis sentence that states your position on the topic'],
+      hints: ['Use precise language', 'Avoid vague phrases like "I think"', 'State your claim in the first paragraph']
+    },
+    'evidence':           {
+      what:  ['Your evidence strongly backs your argument', 'You provided supporting evidence', 'Some evidence is present', 'Evidence is missing or unclear'],
+      how:   ['Add one more precise statistic, quote, or example to reinforce each point', 'Make sure each piece of evidence directly connects to your claim', 'Replace general statements with specific details or examples', 'Add at least two concrete facts, examples, or details'],
+      hints: ['Specific detail', 'Name sources or examples', 'Avoid "some people say"']
+    },
+    'reasoning':          {
+      what:  ['Your reasoning clearly connects evidence to your claim', 'Your reasoning is adequate', 'Some reasoning is present', 'Reasoning is absent'],
+      how:   ['After each piece of evidence, add a "this shows that…" sentence', 'Explain why your evidence supports your claim — don\'t assume the reader sees the connection', 'Add one explanatory sentence per body paragraph', 'Write a "this means…" sentence after every fact or example'],
+      hints: ['Explain, don\'t just list', 'Use "this shows / this means / therefore"', 'Link every fact back to your claim']
+    },
+    'organization':       {
+      what:  ['Your essay is well-structured with smooth transitions', 'Your essay follows a logical structure', 'Some structure is present', 'The essay lacks clear structure'],
+      how:   ['Add a transition phrase at the start of each body paragraph', 'Strengthen your introduction or conclusion — both should be clearly distinct', 'Group related ideas into separate paragraphs', 'Add an introduction, 2–3 body paragraphs, and a conclusion'],
+      hints: ['Vary verb choices in transitions', 'Use "First… Next… Finally…"', 'Each paragraph = one main idea']
+    },
+    'counterargument':    {
+      what:  ['You effectively addressed an opposing view', 'You acknowledged an opposing view', 'A counterargument is weakly present', 'No counterargument was included'],
+      how:   ['After stating the opposing view, add a rebuttal sentence starting with "However…"', 'Acknowledge the strongest opposing argument, then explain why your position is better', 'Expand your counterargument — one sentence is not enough', 'Address counterpoints (optional for shorter pieces, expected for longer ones)'],
+      hints: ['Address counterpoints', 'Use "Some may argue… however…"', 'Rebut, don\'t just mention']
+    },
+    'conclusion':         {
+      what:  ['Your conclusion provides strong closure', 'Your conclusion relates to your essay', 'Your conclusion is present but brief', 'No conclusion was found'],
+      how:   ['End with a broader insight, call to action, or "so what?" statement', 'Restate your main idea in fresh words — don\'t copy your introduction', 'Expand your conclusion to at least 2–3 sentences', 'Add a concluding paragraph that wraps up your main points'],
+      hints: ['Don\'t start with "In conclusion"', 'Echo your opening without copying it', 'End with a memorable final thought']
+    },
+    'topic introduction': {
+      what:  ['Your introduction hooks the reader effectively', 'Your introduction clearly sets up the topic', 'An introduction is present but vague', 'No clear introduction was identified'],
+      how:   ['Try opening with a surprising fact, question, or vivid image', 'Add one sentence of background context before stating your topic', 'Make your topic sentence more specific', 'Begin with a sentence that clearly names the topic you will explain'],
+      hints: ['Hook the reader', 'Provide brief background', 'Avoid "I am going to write about"']
+    },
+    'development':        {
+      what:  ['Your ideas are thoroughly developed', 'Your ideas are adequately developed', 'Ideas are present but need more depth', 'Ideas are undeveloped'],
+      how:   ['Expand each point with an extra sentence of explanation or example', 'Add a "for example…" sentence to your weakest paragraph', 'Choose your best idea and develop it into a full paragraph', 'Write at least 3–4 sentences to fully explain each main idea'],
+      hints: ['Specific detail', 'Ask "why?" and "how?" after each sentence', 'One idea per paragraph']
+    },
+    'facts':              {
+      what:  ['Your facts and examples are specific and well-chosen', 'Relevant facts and examples are provided', 'Some facts are present but limited', 'No meaningful facts or examples were provided'],
+      how:   ['Replace one vague statement with a precise fact, number, or named example', 'Make sure every fact directly supports the paragraph\'s main idea', 'Add at least one concrete example per paragraph', 'Include at least two specific facts, definitions, or examples'],
+      hints: ['Specific detail', 'Name the who/what/where', 'Avoid "some studies show"']
+    },
+    'narrative':          {
+      what:  ['Your narrative voice is engaging and vivid', 'Your narrative is clear and coherent', 'A narrative is present but needs detail', 'The narrative is unclear or absent'],
+      how:   ['Add sensory details — what did you see, hear, feel?', 'Vary your sentence length to create rhythm and pace', 'Show emotions through actions, not just statements', 'Use specific names, places, and times to make your story concrete'],
+      hints: ['Vary verb choices', 'Show, don\'t tell', 'Use dialogue to bring scenes to life']
+    },
+    'language':           {
+      what:  ['Your writing shows strong command of conventions', 'Minor errors that don\'t affect readability', 'Errors sometimes affect readability', 'Errors significantly affect understanding'],
+      how:   ['Read your essay aloud — pause at every period to check sentences are complete', 'Check subject-verb agreement in every sentence', 'Proofread for comma splices and run-on sentences', 'Focus on one convention at a time: punctuation → spelling → capitalisation'],
+      hints: ['Vary verb choices', 'Use a mix of simple and complex sentences', 'Read aloud to catch errors']
+    },
+  };
+
+  function getGrowthHints(criterionName, level) {
+    const key = Object.keys(GROWTH_HINTS).find(k => criterionName.toLowerCase().includes(k));
+    if (!key) return { what: `Level ${level} performance`, how: 'Review the rubric descriptor and try to meet the next level.', hints: [] };
+    const h = GROWTH_HINTS[key];
+    const idx = 4 - level; // level 4→idx 0, level 1→idx 3
+    return { what: h.what[idx], how: h.how[idx], hints: h.hints };
+  }
+
+  const growthEl = document.getElementById('fb-growth-cards');
+  growthEl.innerHTML = data.criteria.map(c => {
+    const col    = BAND_COLORS[LEVEL_LABELS[c.level]] || BAND_COLORS.Beginning;
+    const g      = getGrowthHints(c.criterion_name, c.level);
+    const hints  = g.hints.map(h =>
+      `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium">
+        <i data-lucide="lightbulb" class="w-3 h-3 text-amber-500"></i>${h}
+      </span>`
+    ).join('');
+    return `
+    <div class="p-4 grid grid-cols-2 gap-4">
+      <div>
+        <div class="flex items-center gap-2 mb-2">
+          <span class="text-xs font-bold px-2 py-0.5 rounded-full ${col.bg} ${col.text} border ${col.border}">${c.criterion_name}</span>
+        </div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-green-600 mb-1 flex items-center gap-1">
+          <i data-lucide="check-circle" class="w-3 h-3"></i> What Works Well
+        </p>
+        <p class="text-sm text-slate-700">${g.what}</p>
+      </div>
+      <div>
+        <p class="text-[11px] font-bold uppercase tracking-wider text-amber-600 mb-1 flex items-center gap-1">
+          <i data-lucide="pencil" class="w-3 h-3"></i> How to Strengthen It
+        </p>
+        <p class="text-sm text-slate-700 mb-2">${g.how}</p>
+        ${hints ? `<div class="flex flex-wrap gap-1.5 mt-1">${hints}</div>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+  lucide.createIcons();
 }
 
 // ── UI state helpers ─────────────────────────────────────────

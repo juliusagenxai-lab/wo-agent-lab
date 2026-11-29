@@ -252,3 +252,80 @@ class TestScoreEssay:
         result = score_essay(grade=6, genre="argumentative", essay_text=SAMPLE_ESSAY, llm=mock_llm)
 
         assert all(cs.level == 4 for cs in result.criteria)
+
+
+# ── Structural override tests ─────────────────────────────────────────────────
+
+from src.scoring.scorer import _has_conclusion, _apply_structural_overrides
+from src.models.result import CriterionScore
+
+
+class TestHasConclusion:
+    def test_explicit_phrase_detected(self):
+        assert _has_conclusion("Topic sentence.\n\nBody text.\n\nIn conclusion, blah blah.") is True
+
+    def test_in_summary_detected(self):
+        assert _has_conclusion("Intro.\n\nBody.\n\nIn summary, the evidence shows...") is True
+
+    def test_no_phrase_short_last_para_is_absent(self):
+        # Last paragraph is only 3 words — not a conclusion
+        assert _has_conclusion("Intro.\n\nBody.\n\nShort ending.") is False
+
+    def test_no_phrase_long_last_para_counts_as_conclusion(self):
+        # Last paragraph has ≥20 words and sits in the tail 15% of a realistically long essay
+        body = ("Schools should have longer lunch breaks for many reasons. " * 12).strip()
+        long_para = (
+            "This essay has explored the topic thoroughly and the evidence "
+            "presented strongly supports the main idea that schools benefit "
+            "from longer lunch breaks for student wellbeing."
+        )
+        essay = f"Intro paragraph here with enough words to make it long.\n\n{body}\n\n{long_para}"
+        assert _has_conclusion(essay) is True
+
+    def test_empty_essay_is_absent(self):
+        assert _has_conclusion("") is False
+
+    def test_single_paragraph_no_signal_is_absent(self):
+        assert _has_conclusion("Just one paragraph with no conclusion signal at all.") is False
+
+
+class TestApplyStructuralOverrides:
+    def _make_cs(self, name: str, level: int) -> CriterionScore:
+        return CriterionScore(
+            criterion_name=name, level=level,
+            descriptor="some descriptor", rationale="some rationale",
+        )
+
+    def test_conclusion_absent_llm_gave_3_forced_to_1(self):
+        essay = "Intro.\n\nBody paragraph with facts."  # no conclusion
+        criteria = [
+            self._make_cs("Topic Introduction", 3),
+            self._make_cs("Development of Ideas", 3),
+            self._make_cs("Facts and Examples", 3),
+            self._make_cs("Organization", 3),
+            self._make_cs("Conclusion", 3),
+            self._make_cs("Language Conventions", 3),
+        ]
+        result = _apply_structural_overrides(criteria, essay, "informative")
+        conclusion = next(c for c in result if c.criterion_name == "Conclusion")
+        assert conclusion.level == 1
+        assert "absent" in conclusion.rationale.lower() or "no concluding" in conclusion.rationale.lower()
+
+    def test_conclusion_present_score_unchanged(self):
+        essay = "Intro.\n\nBody.\n\nIn conclusion, everything supports my point."
+        criteria = [self._make_cs("Conclusion", 3)]
+        result = _apply_structural_overrides(criteria, essay, "informative")
+        assert result[0].level == 3
+
+    def test_conclusion_absent_already_level_1_unchanged(self):
+        essay = "Intro.\n\nBody only."
+        criteria = [self._make_cs("Conclusion", 1)]
+        result = _apply_structural_overrides(criteria, essay, "informative")
+        assert result[0].level == 1
+
+    def test_non_conclusion_criteria_untouched(self):
+        essay = "Intro.\n\nBody only."
+        criteria = [self._make_cs("Organization", 4), self._make_cs("Conclusion", 3)]
+        result = _apply_structural_overrides(criteria, essay, "informative")
+        org = next(c for c in result if c.criterion_name == "Organization")
+        assert org.level == 4
